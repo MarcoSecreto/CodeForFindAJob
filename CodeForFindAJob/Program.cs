@@ -1,31 +1,25 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 
 namespace JobFinderUniversalDashboard
 {
-    public class User
-    {
-        public string Username { get; set; }
-        public string Password { get; set; }
-    }
-
-    public class Job
-    {
-        public string ID { get; set; }
-        public string Title { get; set; }
-        public string Budget { get; set; }
-        public string Employer { get; set; }
-        public string Worker { get; set; }
-        public string Status { get; set; }
-        public string Rating { get; set; }
-    }
-
     internal class Program
     {
-        static List<User> Users = new List<User>();
-        static List<Job> Jobs = new List<Job>();
+        // USERNAMES AND PASSWORDS ONLY
+        static List<string> UserNames = new List<string>();
+        static List<string> UserPasswords = new List<string>();
+
+        // PARALLEL LISTS FOR JOBS (Replaces Public Class Job)
+        static List<string> JobIDs = new List<string>();
+        static List<string> JobTitles = new List<string>();
+        static List<string> JobBudgets = new List<string>();
+        static List<string> JobEmployers = new List<string>();
+        static List<string> JobWorkers = new List<string>();
+        static List<string> JobStatuses = new List<string>();
+        static List<string> JobRatings = new List<string>();
+
+        // Engine queues and stacks for simple text parsing
         static Queue<string> LiveNotifications = new Queue<string>();
         static Stack<string> TransactionHistory = new Stack<string>();
 
@@ -36,33 +30,42 @@ namespace JobFinderUniversalDashboard
 
             while (true)
             {
-                User currentUser = LoginPortal();
-                if (currentUser == null) continue;
+                string currentUser = LoginPortal();
+                if (currentUser == "") continue;
 
                 RunUniversalDashboard(currentUser);
             }
         }
 
         // ==========================================
-        // UNIVERSAL MENU (WITH NOTIFICATION OPTION)
+        // MAIN MENU LOOP (Loop-based Alert Counting)
         // ==========================================
-        static void RunUniversalDashboard(User user)
+        static void RunUniversalDashboard(string username)
         {
             while (true)
             {
                 Console.Clear();
                 Console.ForegroundColor = ConsoleColor.Cyan;
                 Console.WriteLine("===============================================================================");
-                Console.WriteLine($"  DASHBOARD | USER: {user.Username.ToUpper()}");
+                Console.WriteLine("  DASHBOARD | USER: " + username.ToUpper());
                 Console.WriteLine("===============================================================================");
                 Console.ResetColor();
 
-                // Simple passive header alert count that doesn't force open a menu
-                int alertCount = LiveNotifications.Where(n => n.StartsWith(user.Username + "|")).Count();
+                // Manual loop instead of LINQ count
+                int alertCount = 0;
+                foreach (string notif in LiveNotifications)
+                {
+                    string[] parts = notif.Split('|');
+                    if (parts[0].Equals(username, StringComparison.OrdinalIgnoreCase))
+                    {
+                        alertCount++;
+                    }
+                }
+
                 if (alertCount > 0)
                 {
                     Console.ForegroundColor = ConsoleColor.Yellow;
-                    Console.WriteLine($" 🔔 [ALERT] You have ({alertCount}) unread message(s) in your Inbox!\n");
+                    Console.WriteLine(" 🔔 [ALERT] You have (" + alertCount + ") unread message(s) in your Inbox!\n");
                     Console.ResetColor();
                 }
 
@@ -81,11 +84,11 @@ namespace JobFinderUniversalDashboard
 
                 switch (choice)
                 {
-                    case 1: BrowseJobsBoard(user); break;
-                    case 2: PostJob(user); break;
-                    case 3: ReviewAndVerifyTasks(user); break;
-                    case 4: TrackWorkerContracts(user); break;
-                    case 5: CheckAndDisplayNotifications(user.Username); break; // Accessible anytime!
+                    case 1: BrowseJobsBoard(username); break;
+                    case 2: PostJob(username); break;
+                    case 3: ReviewAndVerifyTasks(username); break;
+                    case 4: TrackWorkerContracts(username); break;
+                    case 5: CheckAndDisplayNotifications(username); break;
                     case 6: ViewGlobalLedger(); break;
                     case 0: return;
                 }
@@ -93,9 +96,9 @@ namespace JobFinderUniversalDashboard
         }
 
         // ==========================================
-        // JOB FINDING & CREATION METHODS
+        // CORE FEATURES (Using Loops & Synchronized Indexes)
         // ==========================================
-        static void PostJob(User user)
+        static void PostJob(string username)
         {
             Console.Clear();
             Console.WriteLine("=== POST A JOB ===");
@@ -113,90 +116,114 @@ namespace JobFinderUniversalDashboard
                 return;
             }
 
-            string id = "JOB" + new Random().Next(100, 999);
-            Jobs.Add(new Job
-            {
-                ID = id,
-                Title = title,
-                Budget = budget,
-                Employer = user.Username,
-                Worker = "None",
-                Status = "AVAILABLE",
-                Rating = "N/A"
-            });
+            // Dynamically add data to parallel columns
+            string newID = "JOB" + new Random().Next(100, 999);
+            JobIDs.Add(newID);
+            JobTitles.Add(title);
+            JobBudgets.Add(budget);
+            JobEmployers.Add(username);
+            JobWorkers.Add("None");
+            JobStatuses.Add("AVAILABLE");
+            JobRatings.Add("N/A");
 
             SaveData();
             Console.ForegroundColor = ConsoleColor.Green;
-            Console.WriteLine($"\n[SUCCESS] Job {id} posted successfully!");
+            Console.WriteLine("\n[SUCCESS] Job " + newID + " posted successfully!");
             Console.ResetColor();
             Pause();
         }
 
-        static void BrowseJobsBoard(User user)
+        static void BrowseJobsBoard(string username)
         {
             Console.Clear();
             Console.WriteLine("=== FIND A JOB ===");
 
-            var available = Jobs.Where(j => j.Status == "AVAILABLE" && !j.Employer.Equals(user.Username, StringComparison.OrdinalIgnoreCase)).ToList();
+            int availableCount = 0;
+            for (int i = 0; i < JobIDs.Count; i++)
+            {
+                if (JobStatuses[i] == "AVAILABLE" && !JobEmployers[i].Equals(username, StringComparison.OrdinalIgnoreCase))
+                {
+                    Console.WriteLine(" -> [ID: " + JobIDs[i] + "] " + JobTitles[i] + " | Pay: PHP " + JobBudgets[i] + " | Employer: " + JobEmployers[i]);
+                    availableCount++;
+                }
+            }
 
-            if (available.Count == 0)
+            if (availableCount == 0)
             {
                 Console.WriteLine("\nNo available jobs at the moment.");
                 Pause();
                 return;
             }
 
-            foreach (var j in available)
-            {
-                Console.WriteLine($" -> [ID: {j.ID}] {j.Title} | Pay: PHP {j.Budget} | Employer: {j.Employer}");
-            }
-
             Console.Write("\nEnter Job ID to apply/accept (or press Enter to cancel): ");
             string targetId = Console.ReadLine().Trim().ToUpper();
-            var match = available.FirstOrDefault(j => j.ID == targetId);
+            if (targetId == "") return;
 
-            if (match != null)
+            // Search item placement manually
+            int matchIndex = -1;
+            for (int i = 0; i < JobIDs.Count; i++)
             {
-                match.Worker = user.Username;
-                match.Status = "ONGOING";
+                if (JobIDs[i] == targetId && JobStatuses[i] == "AVAILABLE" && !JobEmployers[i].Equals(username, StringComparison.OrdinalIgnoreCase))
+                {
+                    matchIndex = i;
+                    break;
+                }
+            }
 
-                AddNotification(match.Employer, "APPROVED", $"Job Alert! '{user.Username}' accepted your job: '{match.Title}' (ID: {match.ID}).");
+            if (matchIndex != -1)
+            {
+                JobWorkers[matchIndex] = username;
+                JobStatuses[matchIndex] = "ONGOING";
+
+                AddNotification(JobEmployers[matchIndex], "APPROVED", "Job Alert! '" + username + "' accepted your job: '" + JobTitles[matchIndex] + "' (ID: " + JobIDs[matchIndex] + ").");
                 SaveData();
 
                 Console.ForegroundColor = ConsoleColor.Green;
-                Console.WriteLine($"\n[SUCCESS] Job accepted! Track your progress in option [4].");
+                Console.WriteLine("\n[SUCCESS] Job accepted! Track your progress in option [4].");
                 Console.ResetColor();
                 Pause();
             }
         }
 
-        static void ReviewAndVerifyTasks(User user)
+        static void ReviewAndVerifyTasks(string username)
         {
             Console.Clear();
             Console.WriteLine("=== REVIEW APPLICANTS & COMPLETIONS ===");
 
-            var pending = Jobs.Where(j => j.Employer.Equals(user.Username, StringComparison.OrdinalIgnoreCase) && j.Status == "PENDING_VERIFICATION").ToList();
+            int pendingCount = 0;
+            for (int i = 0; i < JobIDs.Count; i++)
+            {
+                if (JobEmployers[i].Equals(username, StringComparison.OrdinalIgnoreCase) && JobStatuses[i] == "PENDING_VERIFICATION")
+                {
+                    Console.WriteLine(" -> [ID: " + JobIDs[i] + "] " + JobTitles[i] + " | Worker: " + JobWorkers[i] + " | Cost: PHP " + JobBudgets[i]);
+                    pendingCount++;
+                }
+            }
 
-            if (pending.Count == 0)
+            if (pendingCount == 0)
             {
                 Console.WriteLine("\nNo pending work submissions require your review.");
                 Pause();
                 return;
             }
 
-            foreach (var j in pending)
-            {
-                Console.WriteLine($" -> [ID: {j.ID}] {j.Title} | Worker: {j.Worker} | Cost: PHP {j.Budget}");
-            }
-
             Console.Write("\nEnter Job ID to evaluate: ");
             string targetId = Console.ReadLine().Trim().ToUpper();
-            var match = pending.FirstOrDefault(j => j.ID == targetId);
 
-            if (match != null)
+            int matchIndex = -1;
+            for (int i = 0; i < JobIDs.Count; i++)
+            {
+                if (JobIDs[i] == targetId && JobEmployers[i].Equals(username, StringComparison.OrdinalIgnoreCase) && JobStatuses[i] == "PENDING_VERIFICATION")
+                {
+                    matchIndex = i;
+                    break;
+                }
+            }
+
+            if (matchIndex != -1)
             {
                 Console.Clear();
-                Console.WriteLine($"Evaluating Job: {match.ID} ({match.Title})");
+                Console.WriteLine("Evaluating Job: " + JobIDs[matchIndex] + " (" + JobTitles[matchIndex] + ")");
                 Console.WriteLine("-------------------------------------------------------------------------------");
                 Console.WriteLine(" [1] Approve Completion & Release Payment");
                 Console.WriteLine(" [2] Reject & Request Revision");
@@ -204,27 +231,27 @@ namespace JobFinderUniversalDashboard
 
                 if (choice == 1)
                 {
-                    match.Status = "COMPLETED";
+                    JobStatuses[matchIndex] = "COMPLETED";
 
                     Console.Write("\nRate worker performance (1 to 5 Stars): ");
                     int stars = ReadInt("");
                     if (stars < 1) stars = 1; if (stars > 5) stars = 5;
-                    match.Rating = new string('★', stars);
+                    JobRatings[matchIndex] = new string('★', stars);
 
-                    string stackPayload = $"{match.ID}|{match.Title}|{match.Worker}|{match.Budget}|{match.Rating}";
+                    string stackPayload = JobIDs[matchIndex] + "|" + JobTitles[matchIndex] + "|" + JobWorkers[matchIndex] + "|" + JobBudgets[matchIndex] + "|" + JobRatings[matchIndex];
                     TransactionHistory.Push(stackPayload);
 
-                    AddNotification(match.Worker, "FINISHED", $"Payment Released! '{user.Username}' marked your work on '{match.Title}' as complete. Rating: {match.Rating}");
+                    AddNotification(JobWorkers[matchIndex], "FINISHED", "Payment Released! '" + username + "' marked your work on '" + JobTitles[matchIndex] + "' as complete. Rating: " + JobRatings[matchIndex]);
                     SaveData();
 
                     Console.ForegroundColor = ConsoleColor.Green;
-                    Console.WriteLine($"\n[SUCCESS] Job finalized and paid.");
+                    Console.WriteLine("\n[SUCCESS] Job finalized and paid.");
                     Console.ResetColor();
                 }
                 else if (choice == 2)
                 {
-                    match.Status = "ONGOING";
-                    AddNotification(match.Worker, "DECLINED", $"[!] Work Rejected: '{user.Username}' requested edits for job '{match.Title}'.");
+                    JobStatuses[matchIndex] = "ONGOING";
+                    AddNotification(JobWorkers[matchIndex], "DECLINED", "[!] Work Rejected: '" + username + "' requested edits for job '" + JobTitles[matchIndex] + "'.");
                     SaveData();
                     Console.WriteLine("\n[INFO] Sent back to worker for corrections.");
                 }
@@ -232,32 +259,45 @@ namespace JobFinderUniversalDashboard
             }
         }
 
-        static void TrackWorkerContracts(User user)
+        static void TrackWorkerContracts(string username)
         {
             Console.Clear();
             Console.WriteLine("=== TRACK MY ONGOING WORK ===");
-            var ongoing = Jobs.Where(j => j.Worker.Equals(user.Username, StringComparison.OrdinalIgnoreCase) && j.Status == "ONGOING").ToList();
 
-            if (ongoing.Count == 0)
+            int ongoingCount = 0;
+            for (int i = 0; i < JobIDs.Count; i++)
+            {
+                if (JobWorkers[i].Equals(username, StringComparison.OrdinalIgnoreCase) && JobStatuses[i] == "ONGOING")
+                {
+                    Console.WriteLine(" -> [ID: " + JobIDs[i] + "] " + JobTitles[i] + " | Earnings: PHP " + JobBudgets[i] + " | Client: " + JobEmployers[i]);
+                    ongoingCount++;
+                }
+            }
+
+            if (ongoingCount == 0)
             {
                 Console.WriteLine("\nYou have no active jobs in progress.");
                 Pause();
                 return;
             }
 
-            foreach (var j in ongoing)
-            {
-                Console.WriteLine($" -> [ID: {j.ID}] {j.Title} | Earnings: PHP {j.Budget} | Client: {j.Employer}");
-            }
-
             Console.Write("\nEnter Job ID to submit for approval: ");
             string targetId = Console.ReadLine().Trim().ToUpper();
-            var match = ongoing.FirstOrDefault(j => j.ID == targetId);
 
-            if (match != null)
+            int matchIndex = -1;
+            for (int i = 0; i < JobIDs.Count; i++)
             {
-                match.Status = "PENDING_VERIFICATION";
-                AddNotification(match.Employer, "FINISHED", $"Review Required: '{user.Username}' completed '{match.Title}' (ID: {match.ID}).");
+                if (JobIDs[i] == targetId && JobWorkers[i].Equals(username, StringComparison.OrdinalIgnoreCase) && JobStatuses[i] == "ONGOING")
+                {
+                    matchIndex = i;
+                    break;
+                }
+            }
+
+            if (matchIndex != -1)
+            {
+                JobStatuses[matchIndex] = "PENDING_VERIFICATION";
+                AddNotification(JobEmployers[matchIndex], "FINISHED", "Review Required: '" + username + "' completed '" + JobTitles[matchIndex] + "' (ID: " + JobIDs[matchIndex] + ").");
                 SaveData();
 
                 Console.ForegroundColor = ConsoleColor.Green;
@@ -274,12 +314,19 @@ namespace JobFinderUniversalDashboard
         {
             while (true)
             {
-                var personalNotifications = LiveNotifications.Where(n => n.StartsWith(username + "|")).ToList();
+                List<string> personalNotifications = new List<string>();
+                foreach (string notif in LiveNotifications)
+                {
+                    if (notif.StartsWith(username + "|"))
+                    {
+                        personalNotifications.Add(notif);
+                    }
+                }
 
                 Console.Clear();
                 Console.ForegroundColor = ConsoleColor.Yellow;
                 Console.WriteLine("===============================================================================");
-                Console.WriteLine($"               NOTIFICATIONS INBOX | TOTAL ALERTS: {personalNotifications.Count} ");
+                Console.WriteLine("               NOTIFICATIONS INBOX | TOTAL ALERTS: " + personalNotifications.Count);
                 Console.WriteLine("===============================================================================");
                 Console.ResetColor();
                 Console.WriteLine(" [1] View Folder: Approved Applied Jobs");
@@ -296,10 +343,17 @@ namespace JobFinderUniversalDashboard
 
                 if (choice == 4)
                 {
-                    // Clear only this user's notifications, retain others
-                    var otherUsersNotifs = LiveNotifications.Where(n => !n.StartsWith(username + "|")).ToList();
+                    List<string> otherUsersNotifs = new List<string>();
+                    foreach (string n in LiveNotifications)
+                    {
+                        if (!n.StartsWith(username + "|"))
+                        {
+                            otherUsersNotifs.Add(n);
+                        }
+                    }
+
                     LiveNotifications.Clear();
-                    foreach (var n in otherUsersNotifs) LiveNotifications.Enqueue(n);
+                    foreach (string n in otherUsersNotifs) LiveNotifications.Enqueue(n);
 
                     SaveData();
                     Console.ForegroundColor = ConsoleColor.Green;
@@ -315,26 +369,27 @@ namespace JobFinderUniversalDashboard
                 else if (choice == 3) targetedCategoryCode = "DECLINED";
                 else continue;
 
-                var selectedFolderAlerts = personalNotifications
-                    .Where(n => n.Split('|')[1] == targetedCategoryCode)
-                    .ToList();
-
                 Console.Clear();
                 Console.ForegroundColor = ConsoleColor.Yellow;
-                Console.WriteLine($"=== FOLDER INBOX: {targetedCategoryCode} ===");
+                Console.WriteLine("=== FOLDER INBOX: " + targetedCategoryCode + " ===");
                 Console.WriteLine("-------------------------------------------------------------------------------");
 
-                if (selectedFolderAlerts.Count == 0)
+                int displayCount = 0;
+                foreach (string notif in personalNotifications)
+                {
+                    string[] parts = notif.Split('|');
+                    if (parts[1] == targetedCategoryCode)
+                    {
+                        Console.WriteLine(" * " + parts[2]);
+                        displayCount++;
+                    }
+                }
+
+                if (displayCount == 0)
                 {
                     Console.WriteLine("No notifications in this folder.");
                 }
-                else
-                {
-                    foreach (var notif in selectedFolderAlerts)
-                    {
-                        Console.WriteLine($" * {notif.Split('|')[2]}");
-                    }
-                }
+
                 Console.WriteLine("-------------------------------------------------------------------------------");
                 Console.ResetColor();
                 Pause();
@@ -343,13 +398,10 @@ namespace JobFinderUniversalDashboard
 
         static void AddNotification(string target, string category, string message)
         {
-            LiveNotifications.Enqueue($"{target}|{category}|{message}");
+            LiveNotifications.Enqueue(target + "|" + category + "|" + message);
             SaveData();
         }
 
-        // ==========================================
-        // SYSTEM ENGINE UTILITIES
-        // ==========================================
         static void ViewGlobalLedger()
         {
             Console.Clear();
@@ -360,16 +412,19 @@ namespace JobFinderUniversalDashboard
             }
             else
             {
-                foreach (var log in TransactionHistory)
+                foreach (string log in TransactionHistory)
                 {
-                    var p = log.Split('|');
-                    Console.WriteLine($" -> ID: {p[0]} | Job: {p[1]} | Worker: {p[2]} | Paid: PHP {p[3]} | Rating: {p[4]}");
+                    string[] p = log.Split('|');
+                    Console.WriteLine(" -> ID: " + p[0] + " | Job: " + p[1] + " | Worker: " + p[2] + " | Paid: PHP " + p[3] + " | Rating: " + p[4]);
                 }
             }
             Pause();
         }
 
-        static User LoginPortal()
+        // ==========================================
+        // ACCESS CONTROL & STORAGE UTILITIES
+        // ==========================================
+        static string LoginPortal()
         {
             while (true)
             {
@@ -390,8 +445,17 @@ namespace JobFinderUniversalDashboard
                     Console.Write("Password: ");
                     string p = Console.ReadLine().Trim();
 
-                    User user = Users.FirstOrDefault(x => x.Username.Equals(u, StringComparison.OrdinalIgnoreCase) && x.Password == p);
-                    if (user != null) return user;
+                    string matchedUser = "";
+                    for (int i = 0; i < UserNames.Count; i++)
+                    {
+                        if (UserNames[i].Equals(u, StringComparison.OrdinalIgnoreCase) && UserPasswords[i] == p)
+                        {
+                            matchedUser = UserNames[i];
+                            break;
+                        }
+                    }
+
+                    if (matchedUser != "") return matchedUser;
 
                     Console.ForegroundColor = ConsoleColor.Red;
                     Console.WriteLine("[!] Invalid credentials.");
@@ -402,7 +466,18 @@ namespace JobFinderUniversalDashboard
                 {
                     Console.Write("Choose Username: ");
                     string u = Console.ReadLine().Trim();
-                    if (Users.Any(x => x.Username.Equals(u, StringComparison.OrdinalIgnoreCase)))
+
+                    bool exists = false;
+                    for (int i = 0; i < UserNames.Count; i++)
+                    {
+                        if (UserNames[i].Equals(u, StringComparison.OrdinalIgnoreCase))
+                        {
+                            exists = true;
+                            break;
+                        }
+                    }
+
+                    if (exists)
                     {
                         Console.WriteLine("[!] Username taken.");
                         Pause();
@@ -411,7 +486,9 @@ namespace JobFinderUniversalDashboard
                     Console.Write("Choose Password: ");
                     string p = Console.ReadLine().Trim();
 
-                    Users.Add(new User { Username = u, Password = p });
+                    UserNames.Add(u);
+                    UserPasswords.Add(p);
+
                     SaveData();
                     Console.ForegroundColor = ConsoleColor.Green;
                     Console.WriteLine("[SUCCESS] Account created! You can now log in.");
@@ -423,9 +500,17 @@ namespace JobFinderUniversalDashboard
 
         static void SaveData()
         {
-            File.WriteAllLines("users_universal.txt", Users.Select(u => $"{u.Username},{u.Password}"));
-            File.WriteAllLines("jobs_universal.txt", Jobs.Select(j => $"{j.ID}|{j.Title}|{j.Budget}|{j.Employer}|{j.Worker}|{j.Status}|{j.Rating}"));
-            File.WriteAllLines("notifications_universal.txt", LiveNotifications.ToList());
+            List<string> userLines = new List<string>();
+            for (int i = 0; i < UserNames.Count; i++)
+                userLines.Add(UserNames[i] + "," + UserPasswords[i]);
+            File.WriteAllLines("users_universal.txt", userLines);
+
+            List<string> jobLines = new List<string>();
+            for (int i = 0; i < JobIDs.Count; i++)
+                jobLines.Add(JobIDs[i] + "|" + JobTitles[i] + "|" + JobBudgets[i] + "|" + JobEmployers[i] + "|" + JobWorkers[i] + "|" + JobStatuses[i] + "|" + JobRatings[i]);
+            File.WriteAllLines("jobs_universal.txt", jobLines);
+
+            File.WriteAllLines("notifications_universal.txt", LiveNotifications.ToArray());
             File.WriteAllLines("history_universal.txt", TransactionHistory.ToArray());
         }
 
@@ -433,29 +518,57 @@ namespace JobFinderUniversalDashboard
         {
             if (File.Exists("users_universal.txt"))
             {
-                Users = File.ReadAllLines("users_universal.txt")
-                            .Select(l => l.Split(','))
-                            .Where(p => p.Length == 2)
-                            .Select(p => new User { Username = p[0], Password = p[1] }).ToList();
+                UserNames.Clear();
+                UserPasswords.Clear();
+                foreach (string line in File.ReadAllLines("users_universal.txt"))
+                {
+                    string[] p = line.Split(',');
+                    if (p.Length == 2)
+                    {
+                        UserNames.Add(p[0]);
+                        UserPasswords.Add(p[1]);
+                    }
+                }
             }
             if (File.Exists("jobs_universal.txt"))
             {
-                Jobs = File.ReadAllLines("jobs_universal.txt")
-                           .Select(l => l.Split('|'))
-                           .Where(p => p.Length == 7)
-                           .Select(p => new Job { ID = p[0], Title = p[1], Budget = p[2], Employer = p[3], Worker = p[4], Status = p[5], Rating = p[6] }).ToList();
+                JobIDs.Clear();
+                JobTitles.Clear();
+                JobBudgets.Clear();
+                JobEmployers.Clear();
+                JobWorkers.Clear();
+                JobStatuses.Clear();
+                JobRatings.Clear();
+                foreach (string line in File.ReadAllLines("jobs_universal.txt"))
+                {
+                    string[] p = line.Split('|');
+                    if (p.Length == 7)
+                    {
+                        JobIDs.Add(p[0]);
+                        JobTitles.Add(p[1]);
+                        JobBudgets.Add(p[2]);
+                        JobEmployers.Add(p[3]);
+                        JobWorkers.Add(p[4]);
+                        JobStatuses.Add(p[5]);
+                        JobRatings.Add(p[6]);
+                    }
+                }
             }
             if (File.Exists("notifications_universal.txt"))
             {
                 LiveNotifications.Clear();
-                foreach (var line in File.ReadAllLines("notifications_universal.txt"))
+                foreach (string line in File.ReadAllLines("notifications_universal.txt"))
                     if (!string.IsNullOrWhiteSpace(line)) LiveNotifications.Enqueue(line);
             }
             if (File.Exists("history_universal.txt"))
             {
                 TransactionHistory.Clear();
-                foreach (var line in File.ReadAllLines("history_universal.txt").Reverse())
-                    if (!string.IsNullOrWhiteSpace(line)) TransactionHistory.Push(line);
+                string[] lines = File.ReadAllLines("history_universal.txt");
+                for (int i = lines.Length - 1; i >= 0; i--)
+                {
+                    if (!string.IsNullOrWhiteSpace(lines[i]))
+                        TransactionHistory.Push(lines[i]);
+                }
             }
         }
 
